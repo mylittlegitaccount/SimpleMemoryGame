@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memory Game</title>
+<meta name="claude:search" content="A card-matching memory game for tablets. Pick from 5 to 100 pairs, flip two cards at a time, and matched pairs fly off to the bottom-right corner. Shows the number of turns when finished. Also known as Concentration or Pairs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f2efe9;--fg:#222;--btn:#2f6fed;--btnfg:#fff;--face:#fff;--panel:#fff;--line:#c9c4ba;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1d22;--fg:#eee;--btn:#4a85ff;--panel:#2a2d34;--line:#555}}
+:root[data-theme="dark"]{--bg:#1b1d22;--fg:#eee;--btn:#4a85ff;--panel:#2a2d34;--line:#555}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:-apple-system,Helvetica,Arial,sans-serif;
+-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:fixed;width:100%}
+.screen{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;display:none}
+.screen.on{display:-webkit-flex;display:flex;-webkit-flex-direction:column}
+h1{font-size:54px;margin:0 0 30px}h2{font-size:30px;margin:0 0 18px}
+button{font:inherit;border:0;border-radius:14px;background:var(--btn);color:var(--btnfg);padding:16px 36px;font-size:26px;font-weight:600}
+button:active{opacity:.7}
+button.ghost{background:transparent;color:var(--btn);font-size:20px;padding:10px 18px}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);grid-gap:12px;width:92%;max-width:760px;margin-bottom:14px}
+.opt{background:var(--panel);color:var(--fg);border:2px solid var(--line);padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;-webkit-justify-content:flex-end;height:104px;font-size:22px}
+.opt svg{margin-bottom:4px}
+#game{justify-content:flex-start;-webkit-justify-content:flex-start}
+#bar{width:100%;height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 10px;box-sizing:border-box;font-size:20px;font-weight:600}
+#board{position:relative;width:100%;-webkit-flex:1;flex:1}
+.card{position:absolute;-webkit-perspective:600px;perspective:600px}
+.in{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:-webkit-transform .35s;transition:transform .35s}
+.card.open .in{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+.f{position:absolute;top:0;left:0;width:100%;height:100%;border-radius:18%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;-webkit-backface-visibility:hidden;backface-visibility:hidden;font-weight:700;font-family:Helvetica,Arial,sans-serif;line-height:1}
+.back{background:var(--btn);border:3px solid rgba(255,255,255,.35)}
+.front{background:var(--face);border:2px solid var(--line);-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+#win{background:rgba(0,0,0,.55);z-index:20}
+#win .box{background:var(--panel);padding:36px 60px;border-radius:24px;text-align:center}
+#win .big{font-size:64px;font-weight:700;margin:8px 0 24px}
+</style>
+</head>
+<body>
+<div id="menu" class="screen on"><h1>Memory</h1><button id="newBtn">New game</button></div>
+<div id="sizes" class="screen"><h2>How many pairs?</h2><div id="grid"></div><button class="ghost" id="sizesBack">‹ Back</button></div>
+<div id="game" class="screen"><div id="bar"><button class="ghost" id="quit">‹ Menu</button><span id="info"></span></div><div id="board"></div></div>
+<div id="win" class="screen"><div class="box"><h2>All pairs found!</h2><div>Finished in</div><div class="big" id="turns"></div><button id="winBack">Back</button></div></div>
+<script>
+var G=["•","•••","—","+","?","/","%","#","@","&","*","=","~","!","<",">","$","^","|","\\","( )","[ ]","{ }","...","::",";","\"","×","÷","±","°","§","¶","†"];
+var COL=["#1c1c1e","#d32f2f","#1565c0"];
+var $=function(i){return document.getElementById(i)};
+var cards=[],sel=[],busy=false,turns=0,left=0;
+
+function show(id){["menu","sizes","game"].forEach(function(s){$(s).className="screen"+(s===id?" on":"")});$("win").className="screen"}
+function T(el,v){el.style.webkitTransform=v;el.style.transform=v}
+
+// size picker
+function stack(i){var L=1+Math.round(i*7/19),h=28,o=5,H=h+o*(L-1)+2,s='<svg width="50" height="'+H+'" viewBox="0 0 50 '+H+'">';
+ for(var k=0;k<L;k++){s+='<rect x="3" y="'+(H-h-1-k*o)+'" width="44" height="'+h+'" rx="5" style="fill:var(--face);stroke:var(--btn)" stroke-width="2"/>'}
+ return s+'</svg>'}
+for(var i=0;i<20;i++){(function(i){var b=document.createElement("button");b.className="opt";b.innerHTML=stack(i)+"<span>"+(i+1)*5+"</span>";
+ b.onclick=function(){start((i+1)*5)};$("grid").appendChild(b)})(i)}
+$("newBtn").onclick=function(){show("sizes")};
+$("sizesBack").onclick=function(){show("menu")};
+$("quit").onclick=function(){show("menu")};
+$("winBack").onclick=function(){show("menu")};
+
+// game
+function start(pairs){
+ var b=$("board");b.innerHTML="";cards=[];sel=[];busy=false;turns=0;left=pairs;
+ var vals=[];for(var i=0;i<pairs;i++){vals.push(i,i)}
+ for(var j=vals.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=vals[j];vals[j]=vals[r];vals[r]=t}
+ vals.forEach(function(v){
+  var el=document.createElement("div");el.className="card";
+  el.innerHTML='<div class="in"><div class="f back"></div><div class="f front"></div></div>';
+  var f=el.querySelector(".front");f.textContent=G[v%34];f.style.color=COL[Math.floor(v/34)];
+  var c={el:el,v:v,open:false,gone:false,f:f};
+  el.addEventListener("click",function(){tap(c)});
+  b.appendChild(el);cards.push(c)});
+ show("game");upd();layout()}
+
+function layout(){
+ var b=$("board"),W=b.clientWidth-16,H=b.clientHeight-16,n=cards.length,gap=n>100?4:8,best=0,bc=1;
+ if(!n)return;
+ for(var c=1;c<=n;c++){var rows=Math.ceil(n/c),s=Math.min((W-gap*(c-1))/c,(H-gap*(rows-1))/rows);if(s>best){best=s;bc=c}}
+ var rows2=Math.ceil(n/bc),s=Math.floor(best),ox=(b.clientWidth-(s*bc+gap*(bc-1)))/2,oy=(b.clientHeight-(s*rows2+gap*(rows2-1)))/2;
+ cards.forEach(function(c,i){var st=c.el.style;st.width=st.height=s+"px";st.left=(ox+(i%bc)*(s+gap))+"px";st.top=(oy+Math.floor(i/bc)*(s+gap))+"px";
+  var len=c.f.textContent.length;c.f.style.fontSize=Math.round(s*(len==1?.6:len==2?.42:.3))+"px"})}
+window.addEventListener("resize",layout);window.addEventListener("orientationchange",function(){setTimeout(layout,300)});
+
+function upd(){$("info").textContent="Turns: "+turns+"   ·   Pairs left: "+left}
+function flip(c,o){c.open=o;c.el.className="card"+(o?" open":"")}
+
+function fly(c){
+ var el=c.el,r=el.getBoundingClientRect(),dx=window.innerWidth-(r.left+r.width/2),dy=window.innerHeight-(r.top+r.height/2);
+ el.style.zIndex=5;el.style.webkitTransition=el.style.transition="transform .75s cubic-bezier(.5,0,.9,.6), opacity .75s";
+ el.offsetWidth;T(el,"translate("+dx+"px,"+dy+"px) scale(.1) rotate(540deg)");el.style.opacity=0;
+ c.gone=true;setTimeout(function(){el.style.display="none"},800)}
+
+function tap(c){
+ if(busy||c.open||c.gone)return;
+ flip(c,true);sel.push(c);
+ if(sel.length<2)return;
+ busy=true;turns++;upd();
+ var a=sel[0],b=sel[1],m=a.v===b.v;
+ setTimeout(function(){
+  if(m){fly(a);fly(b);left--;upd()}else{flip(a,false);flip(b,false)}
+  sel=[];
+  setTimeout(function(){busy=false;if(m&&left===0){$("turns").textContent=turns+(turns===1?" turn":" turns");$("win").className="screen on"}},m?850:450)
+ },m?1000:2000)}
+
+// keep the page static: no pan, no zoom
+document.addEventListener("touchmove",function(e){e.preventDefault()},{passive:false});
+["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()})});
+</script>
+</body>
+</html>
