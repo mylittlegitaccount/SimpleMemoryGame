@@ -19,6 +19,10 @@ body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);f
 h1{font-size:54px;margin:0 0 30px}h2{font-size:30px;margin:0 0 16px}
 button{font:inherit;border:0;border-radius:14px;background:var(--btn);color:var(--btnfg);padding:16px 36px;font-size:26px;font-weight:600}
 button.ghost{background:transparent;color:var(--btn);font-size:20px;padding:10px 18px}
+button.alt{background:var(--panel);color:var(--btn);border:2px solid var(--btn);margin-left:14px}
+#cv{position:absolute;top:0;left:0;width:100%;height:100%;background:var(--panel)}
+#tbar{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;background:rgba(128,128,128,.18);font:15px Menlo,Courier,monospace;color:var(--fg)}
+#tbar span{margin-left:10px;white-space:nowrap}
 #grid{display:grid;grid-template-columns:repeat(5,1fr);grid-gap:12px;width:92%;max-width:760px;margin-bottom:10px}
 .opt{background:var(--panel);color:var(--fg);border:2px solid var(--line);padding:6px 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;-webkit-justify-content:flex-end;height:96px;font-size:22px}
 .opt svg{margin-bottom:3px}
@@ -39,12 +43,13 @@ button.ghost{background:transparent;color:var(--btn);font-size:20px;padding:10px
 </style>
 </head>
 <body>
-<div id="menu" class="screen on"><h1>Memory</h1><button id="newBtn">New game</button></div>
+<div id="menu" class="screen on"><h1>Memory</h1><div><button id="newBtn">New game</button><button id="testBtn" class="alt">Test</button></div></div>
 <div id="sizes" class="screen"><h2>How many pairs?</h2><div id="grid"></div>
 <label class="chk"><input type="checkbox" id="dbg">Show touch indicators</label>
 <button class="ghost" id="sizesBack">‹ Back</button></div>
 <div id="game" class="screen"><div id="bar"><button class="ghost" id="quit">‹ Menu</button><span id="info"></span></div><div id="board"></div></div>
 <div id="win" class="screen"><div class="box"><h2>All pairs found!</h2><div>Finished in</div><div class="big" id="turns"></div><button id="winBack">Back</button></div></div>
+<div id="test" class="screen"><canvas id="cv"></canvas><div id="tbar"><button class="ghost" id="tBack">‹ Back</button><button class="ghost" id="tClear">Clear</button><span id="tInfo"></span></div></div>
 <div class="ind" id="hov"></div>
 <script>
 //SYM
@@ -98,7 +103,7 @@ var $=function(i){return document.getElementById(i)};
 var cards=[],sel=[],turns=0,left=0,gid=0,over=false,pend=null,lock=0,lastT=0,t0=0,tx=0,ty=0,tv=false;
 function sh(a){for(var j=a.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=a[j];a[j]=a[r];a[r]=t}return a}
 function reset(){gid++;if(pend)clearTimeout(pend.t);pend=null;sel=[];over=false;lock=0}
-function show(id){["menu","sizes","game"].forEach(function(s){$(s).className="screen"+(s===id?" on":"")});$("win").className="screen"}
+function show(id){["menu","sizes","game","test"].forEach(function(s){$(s).className="screen"+(s===id?" on":"")});$("win").className="screen"}
 
 function stack(i){var L=1+Math.round(i*7/19),h=28,o=5,H=h+o*(L-1)+2,s='<svg width="50" height="'+H+'" viewBox="0 0 50 '+H+'">';
  for(var k=0;k<L;k++){s+='<rect x="3" y="'+(H-h-1-k*o)+'" width="44" height="'+h+'" rx="5" style="fill:var(--face);stroke:var(--btn)" stroke-width="2"/>'}
@@ -173,6 +178,27 @@ document.addEventListener("touchend",function(e){var t=e.changedTouches[0],n=Dat
 document.addEventListener("mousedown",function(e){if(dbg.checked&&Date.now()-lastT>800)mark(e.clientX,e.clientY)},true);
 document.addEventListener("mousemove",function(e){if(Date.now()-lastT>800)hover(e.clientX,e.clientY)},true);
 dbg.addEventListener("change",function(){if(!dbg.checked)hov.style.display="none"});
+// raw touch test: every reported touch point is drawn as a dot, consecutive points of one finger are joined by a line
+var cv=$("cv"),cx=cv.getContext("2d"),tl={},tn=0,nx=0,ny=0,ux={},uy={},ev=[];
+function tsize(){var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0)}
+function tclear(){cx.clearRect(0,0,cv.width,cv.height);tl={};tn=nx=ny=0;ux={};uy={};ev=[];$("tInfo").textContent="Draw circles with a finger"}
+function tp(id,X,Y,start){var r=cv.getBoundingClientRect(),x=X-r.left,y=Y-r.top,p=tl[id],n=Date.now();
+ if(p&&!start){cx.strokeStyle="rgba(47,111,237,.7)";cx.lineWidth=1;cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(x,y);cx.stroke()}
+ cx.fillStyle="#e0007a";cx.beginPath();cx.arc(x,y,start?5:2.5,0,6.283);cx.fill();
+ tl[id]=[x,y];tn++;if(!ux[X]){ux[X]=1;nx++}if(!uy[Y]){uy[Y]=1;ny++}
+ ev.push(n);while(ev[0]<n-1000)ev.shift();
+ $("tInfo").textContent="x "+X.toFixed(1)+" y "+Y.toFixed(1)+" n "+tn+" uniqueX "+nx+" uniqueY "+ny+" /s "+ev.length}
+function tt(start){return function(e){for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];tp(t.identifier,t.clientX,t.clientY,start)}}}
+cv.addEventListener("touchstart",tt(true),{passive:true});
+cv.addEventListener("touchmove",tt(false),{passive:true});
+cv.addEventListener("touchend",function(e){for(var i=0;i<e.changedTouches.length;i++)delete tl[e.changedTouches[i].identifier]},{passive:true});
+cv.addEventListener("touchcancel",function(){tl={}},{passive:true});
+cv.addEventListener("mousedown",function(e){if(Date.now()-lastT>800)tp("m",e.clientX,e.clientY,true)});
+cv.addEventListener("mousemove",function(e){if(e.buttons&&Date.now()-lastT>800)tp("m",e.clientX,e.clientY,false)});
+$("testBtn").onclick=function(){show("test");tsize();tclear()};
+$("tBack").onclick=function(){show("menu")};
+$("tClear").onclick=tclear;
+window.addEventListener("resize",function(){if($("test").className.indexOf("on")>0){tsize();tclear()}});
 // block pinch-zoom only (no touchmove blocking)
 document.addEventListener("gesturestart",function(e){e.preventDefault()});
 </script>
