@@ -46,7 +46,7 @@ button.ghost{background:transparent;color:var(--btn);font-size:20px;padding:10px
 var G=["•","•••","—","+","?","/","%","#","@","&","*","=","~","!","<",">","$","^","|","\\","( )","[ ]","{ }","...","::",";","\"","×","÷","±","°","§","¶","†"];
 var COL=["#1c1c1e","#d32f2f","#1565c0"];
 var $=function(i){return document.getElementById(i)};
-var cards=[],sel=[],busy=false,turns=0,left=0;
+var cards=[],sel=[],busy=false,turns=0,left=0,gid=0;
 
 function show(id){["menu","sizes","game"].forEach(function(s){$(s).className="screen"+(s===id?" on":"")});$("win").className="screen"}
 function T(el,v){el.style.webkitTransform=v;el.style.transform=v}
@@ -59,12 +59,13 @@ for(var i=0;i<20;i++){(function(i){var b=document.createElement("button");b.clas
  b.onclick=function(){start((i+1)*5)};$("grid").appendChild(b)})(i)}
 $("newBtn").onclick=function(){show("sizes")};
 $("sizesBack").onclick=function(){show("menu")};
-$("quit").onclick=function(){show("menu")};
+var qt;function disarm(){var q=$("quit");clearTimeout(qt);q.removeAttribute("data-arm");q.textContent="‹ Menu"}
+$("quit").onclick=function(){var q=$("quit");if(q.getAttribute("data-arm")){disarm();gid++;busy=false;show("menu")}else{q.setAttribute("data-arm","1");q.textContent="Tap again to quit";qt=setTimeout(disarm,3000)}};
 $("winBack").onclick=function(){show("menu")};
 
 // game
 function start(pairs){
- var b=$("board");b.innerHTML="";cards=[];sel=[];busy=false;turns=0;left=pairs;
+ gid++;var b=$("board");b.innerHTML="";cards=[];sel=[];busy=false;turns=0;left=pairs;
  var vals=[];for(var i=0;i<pairs;i++){vals.push(i,i)}
  for(var j=vals.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=vals[j];vals[j]=vals[r];vals[r]=t}
  vals.forEach(function(v){
@@ -99,11 +100,12 @@ function tap(c){
  flip(c,true);sel.push(c);
  if(sel.length<2)return;
  busy=true;turns++;upd();
- var a=sel[0],b=sel[1],m=a.v===b.v;
+ var a=sel[0],b=sel[1],m=a.v===b.v,g=gid;
  setTimeout(function(){
+  if(g!==gid)return;
   if(m){fly(a);fly(b);left--;upd()}else{flip(a,false);flip(b,false)}
   sel=[];
-  setTimeout(function(){busy=false;if(m&&left===0){$("turns").textContent=turns+(turns===1?" turn":" turns");$("win").className="screen on"}},m?850:450)
+  setTimeout(function(){if(g!==gid)return;busy=false;if(m&&left===0){$("turns").textContent=turns+(turns===1?" turn":" turns");$("win").className="screen on"}},m?850:450)
  },m?1000:2000)}
 
 // keep the page static: no pan, no zoom
