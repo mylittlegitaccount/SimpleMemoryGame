@@ -14,15 +14,17 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:-apple-system,Helvetica,Arial,sans-serif;
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:fixed;width:100%}
-.screen{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;display:none}
+.screen{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center}
 .screen.on{display:-webkit-flex;display:flex;-webkit-flex-direction:column}
-h1{font-size:54px;margin:0 0 30px}h2{font-size:30px;margin:0 0 18px}
+h1{font-size:54px;margin:0 0 30px}h2{font-size:30px;margin:0 0 16px}
 button{font:inherit;border:0;border-radius:14px;background:var(--btn);color:var(--btnfg);padding:16px 36px;font-size:26px;font-weight:600}
 button:active{opacity:.7}
 button.ghost{background:transparent;color:var(--btn);font-size:20px;padding:10px 18px}
-#grid{display:grid;grid-template-columns:repeat(5,1fr);grid-gap:12px;width:92%;max-width:760px;margin-bottom:14px}
-.opt{background:var(--panel);color:var(--fg);border:2px solid var(--line);padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;-webkit-justify-content:flex-end;height:104px;font-size:22px}
-.opt svg{margin-bottom:4px}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);grid-gap:12px;width:92%;max-width:760px;margin-bottom:10px}
+.opt{background:var(--panel);color:var(--fg);border:2px solid var(--line);padding:6px 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;-webkit-justify-content:flex-end;height:96px;font-size:22px}
+.opt svg{margin-bottom:3px}
+.chk{display:flex;align-items:center;font-size:22px;margin:2px 0 6px}
+.chk input{width:28px;height:28px;margin:0 12px 0 0}
 #game{justify-content:flex-start;-webkit-justify-content:flex-start}
 #bar{width:100%;height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 10px;box-sizing:border-box;font-size:20px;font-weight:600}
 #board{position:relative;width:100%;-webkit-flex:1;flex:1}
@@ -31,23 +33,77 @@ button.ghost{background:transparent;color:var(--btn);font-size:20px;padding:10px
 .card.open .in{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
 .f{position:absolute;top:0;left:0;width:100%;height:100%;border-radius:18%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;-webkit-backface-visibility:hidden;backface-visibility:hidden;font-weight:700;font-family:Helvetica,Arial,sans-serif;line-height:1}
 .back{background:var(--btn);border:3px solid rgba(255,255,255,.35)}
-.front{background:var(--face);border:2px solid var(--line);-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+.front{background:var(--face);color:#000;border:2px solid var(--line);-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+.front svg{width:74%;height:74%}
 #win{background:rgba(0,0,0,.55);z-index:20}
 #win .box{background:var(--panel);padding:36px 60px;border-radius:24px;text-align:center}
 #win .big{font-size:64px;font-weight:700;margin:8px 0 24px}
+.ind{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none;z-index:100;box-sizing:border-box}
+.press{background:rgba(255,214,0,.25);border:2px solid rgba(255,214,0,.25)}
+#hov{display:none;border:3px solid rgba(128,128,128,.6);width:44px;height:44px;margin:-22px 0 0 -22px}
 </style>
 </head>
 <body>
 <div id="menu" class="screen on"><h1>Memory</h1><button id="newBtn">New game</button></div>
-<div id="sizes" class="screen"><h2>How many pairs?</h2><div id="grid"></div><button class="ghost" id="sizesBack">‹ Back</button></div>
+<div id="sizes" class="screen"><h2>How many pairs?</h2><div id="grid"></div>
+<label class="chk"><input type="checkbox" id="dbg">Show touch indicators</label>
+<button class="ghost" id="sizesBack">‹ Back</button></div>
 <div id="game" class="screen"><div id="bar"><button class="ghost" id="quit">‹ Menu</button><span id="info"></span></div><div id="board"></div></div>
 <div id="win" class="screen"><div class="box"><h2>All pairs found!</h2><div>Finished in</div><div class="big" id="turns"></div><button id="winBack">Back</button></div></div>
+<div class="ind" id="hov"></div>
 <script>
-var G=["•","•••","—","+","?","/","%","#","@","&","*","=","~","!","<",">","$","^","|","\\","( )","[ ]","{ }","...","::",";","\"","×","÷","±","°","§","¶","†"];
-var COL=["#1c1c1e","#d32f2f","#1565c0"];
-var $=function(i){return document.getElementById(i)};
-var cards=[],sel=[],busy=false,turns=0,left=0,gid=0;
+//SYM
+var SY=[],F='fill="#000"',O='fill="none" stroke="#000" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"';
+function D(x,y,r){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" '+F+'/>'}
+function RG(x,y,r){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" '+O+'/>'}
+function X(d){return '<path d="'+d+'" '+O+'/>'}
+function Y(d){return '<path d="'+d+'" '+F+'/>'}
+function Q(p){return '<polygon points="'+p+'" '+F+'/>'}
+function pts(n,ro,ri,rot){var p=[],m=ri?2*n:n;for(var i=0;i<m;i++){var r=ri&&i%2?ri:ro,t=(rot||0)+i*Math.PI*2/m;p.push((50+r*Math.sin(t)).toFixed(1)+","+(50-r*Math.cos(t)).toFixed(1))}return p.join(" ")}
+function PF(a,b,c,d){return Q(pts(a,b,c,d))}
+function PO(a,b,c,d){return '<polygon points="'+pts(a,b,c,d)+'" '+O+'/>'}
+var SQ='<rect x="20" y="20" width="60" height="60" '+O+'/>',PLUS="38,10 62,10 62,38 90,38 90,62 62,62 62,90 38,90 38,62 10,62 10,38 38,38";
+// dots: dice 1-6 and three in a row
+[[50,50],[30,30,70,70],[26,26,50,50,74,74],[30,30,70,30,30,70,70,70],[30,30,70,30,50,50,30,70,70,70],[30,25,70,25,30,50,70,50,30,75,70,75],[20,50,50,50,80,50]].forEach(function(a,k){var s='';for(var i=0;i<a.length;i+=2)s+=D(a[i],a[i+1],k?10:18);SY.push(s)});
+// polygons and circles (11)
+SY.push(PF(3,44,0,0),PO(3,38,0,0),'<rect x="18" y="18" width="64" height="64" '+F+'/>',SQ,PF(4,46,0,0),PO(4,40,0,0),PF(5,44,0,0),PO(6,40,0,0),D(50,50,38),RG(50,50,34),PF(8,44,0,Math.PI/8));
+// stars (5)
+SY.push(PF(5,46,19,0),PO(5,42,18,0),PF(4,46,10,0),PF(6,46,26,0),PF(8,46,32,0));
+// suits (3)
+SY.push(Y("M50 88C8 55 10 18 34 18C44 18 50 27 50 32C50 27 56 18 66 18C90 18 92 55 50 88Z"),
+ Y("M50 8C50 8 12 40 12 60C12 76 34 80 46 66C46 80 40 88 32 92L68 92C60 88 54 80 54 66C66 80 88 76 88 60C88 40 50 8 50 8Z"),
+ D(50,30,19)+D(30,58,19)+D(70,58,19)+Q("44,60 56,60 62,92 38,92"));
+// arrows (2), lines (6)
+SY.push(X("M50 90V15M20 45L50 15L80 45"),X("M10 50H90M30 30L10 50L30 70M70 30L90 50L70 70"),
+ X("M15 25H85M15 50H85M15 75H85"),X("M10 40L40 10M10 75L75 10M25 90L90 25M60 90L90 60"),X("M8 60L29 30L50 60L71 30L92 60"),
+ X("M8 50C22 20 36 20 50 50S78 80 92 50"),RG(50,50,40)+RG(50,50,21)+D(50,50,7),X("M38 12V88M62 12V88M12 38H88M12 62H88"));
+// composites (20)
+SY.push(Y("M50 12A38 38 0 0 0 50 88Z"),Y("M60 10A40 40 0 1 0 60 90A50 50 0 0 1 60 10Z"),Y("M15 85V15A70 70 0 0 1 85 85Z"),
+ RG(50,50,36)+D(50,50,14),RG(50,50,36)+X("M50 22V78M22 50H78"),RG(50,50,36)+X("M30 30L70 70M70 30L30 70"),
+ SQ+D(50,50,14),SQ+X("M32 32L68 68M68 32L32 68"),PO(3,42,0,0)+D(50,58,10),RG(36,50,26)+RG(64,50,26),
+ D(50,28,18)+D(28,68,18)+D(72,68,18),'<rect x="14" y="14" width="72" height="72" '+O+'/><rect x="16" y="16" width="34" height="34" '+F+'/><rect x="50" y="50" width="34" height="34" '+F+'/>',
+ Q("58,6 22,56 46,56 38,94 78,40 54,40"),Y("M50 8C50 8 20 48 20 64A30 30 0 0 0 80 64C80 48 50 8 50 8Z"),Q("20,12 80,12 50,50")+Q("50,50 20,88 80,88"),
+ Q(PLUS),'<g transform="rotate(45 50 50)">'+Q(PLUS)+'</g>',Q("50,10 90,45 78,45 78,88 22,88 22,45 10,45"),Y("M50 50L84 30A40 40 0 1 0 84 70Z"),X("M78 24A38 38 0 1 0 78 76"));
+// extras (14)
+(function(){var g='',fl='',sun='',dr='',sp='',i,a;
+ for(i=0;i<6;i++){a=i*Math.PI/3;fl+=D((50+26*Math.sin(a)).toFixed(1),(50-26*Math.cos(a)).toFixed(1),17)}
+ for(i=0;i<8;i++){a=i*Math.PI/4;sun+='M'+(50+30*Math.sin(a)).toFixed(1)+' '+(50-30*Math.cos(a)).toFixed(1)+'L'+(50+44*Math.sin(a)).toFixed(1)+' '+(50-44*Math.cos(a)).toFixed(1)}
+ for(i=0;i<8;i++){a=i*Math.PI/4;dr+=D((50+34*Math.sin(a)).toFixed(1),(50-34*Math.cos(a)).toFixed(1),7)}
+ for(var t=0;t<=12.5;t+=.25){sp+=(t?"L":"M")+(50+(3+t*3.3)*Math.cos(t)).toFixed(1)+" "+(50+(3+t*3.3)*Math.sin(t)).toFixed(1)}
+ SY.push(Q(pts(12,46,36,0))+'<circle cx="50" cy="50" r="14" fill="#fff"/>',fl+'<circle cx="50" cy="50" r="9" fill="#fff"/>',D(50,50,20)+X(sun),
+  X("M10 80A40 40 0 0 1 90 80M26 80A24 24 0 0 1 74 80M42 80A8 8 0 0 1 58 80"),
+  '<circle cx="50" cy="50" r="36" fill="none" stroke="#000" stroke-width="9" stroke-dasharray="14 9"/>',X(sp),
+  X("M8 50Q50 8 92 50Q50 92 8 50Z")+D(50,50,13),X("M18 30L50 58L82 30M18 58L50 86L82 58"),
+  '<rect x="14" y="14" width="72" height="72" '+O+'/>'+Q("16,16 84,16 16,84"),dr,RG(50,50,30)+X("M50 8V34M50 66V92M8 50H34M66 50H92"),
+  Q("50,10 70,46 30,46")+Q("30,50 50,86 10,86")+Q("70,50 90,86 50,86"),RG(50,50,38)+X("M50 12V88M50 50L24 76M50 50L76 76"),D(50,38,22)+Q("40,50 60,50 68,90 32,90"))})();
+// text glyphs (32)
+SY.push("?","!","%","@","&","*","=","~","$","/","<","( )","[ ]","™",":)","<3","∞","±","÷","§","¶","†","π","Ω","Σ","√","£","€","¥","∂","©","®");
+//ENDSYM
 
+var $=function(i){return document.getElementById(i)};
+var cards=[],sel=[],turns=0,left=0,gid=0,over=false,pend=null,lock=0,lastT=0;
+function sh(a){for(var j=a.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=a[j];a[j]=a[r];a[r]=t}return a}
+function reset(){gid++;if(pend)clearTimeout(pend.t);pend=null;sel=[];over=false;lock=0}
 function show(id){["menu","sizes","game"].forEach(function(s){$(s).className="screen"+(s===id?" on":"")});$("win").className="screen"}
 function T(el,v){el.style.webkitTransform=v;el.style.transform=v}
 
@@ -59,21 +115,25 @@ for(var i=0;i<20;i++){(function(i){var b=document.createElement("button");b.clas
  b.onclick=function(){start((i+1)*5)};$("grid").appendChild(b)})(i)}
 $("newBtn").onclick=function(){show("sizes")};
 $("sizesBack").onclick=function(){show("menu")};
-var qt;function disarm(){var q=$("quit");clearTimeout(qt);q.removeAttribute("data-arm");q.textContent="‹ Menu"}
-$("quit").onclick=function(){var q=$("quit");if(q.getAttribute("data-arm")){disarm();gid++;busy=false;show("menu")}else{q.setAttribute("data-arm","1");q.textContent="Tap again to quit";qt=setTimeout(disarm,3000)}};
 $("winBack").onclick=function(){show("menu")};
+var qt;function disarm(){var q=$("quit");clearTimeout(qt);q.removeAttribute("data-arm");q.textContent="‹ Menu"}
+$("quit").onclick=function(){var q=$("quit");if(q.getAttribute("data-arm")){disarm();reset();show("menu")}else{q.setAttribute("data-arm","1");q.textContent="Tap again to quit";qt=setTimeout(disarm,3000)}};
 
 // game
 function start(pairs){
- gid++;var b=$("board");b.innerHTML="";cards=[];sel=[];busy=false;turns=0;left=pairs;
- var vals=[];for(var i=0;i<pairs;i++){vals.push(i,i)}
- for(var j=vals.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=vals[j];vals[j]=vals[r];vals[r]=t}
- vals.forEach(function(v){
+ reset();var b=$("board");b.innerHTML="";cards=[];turns=0;left=pairs;disarm();
+ var pool=sh(SY.slice()).slice(0,pairs),vals=[];for(var i=0;i<pairs;i++){vals.push(i,i)}
+ sh(vals).forEach(function(v){
   var el=document.createElement("div");el.className="card";
   el.innerHTML='<div class="in"><div class="f back"></div><div class="f front"></div></div>';
-  var f=el.querySelector(".front");f.textContent=G[v%34];f.style.color=COL[Math.floor(v/34)];
-  var c={el:el,v:v,open:false,gone:false,f:f};
-  el.addEventListener("click",function(){tap(c)});
+  var f=el.querySelector(".front"),s=pool[v];
+  if(s.charAt(0)==="<")f.innerHTML='<svg viewBox="0 0 100 100">'+s+'</svg>';else f.textContent=s;
+  var c={el:el,v:v,open:false,gone:false,f:f,t0:0,x:0,y:0,txt:s.charAt(0)!=="<"};
+  // a tap only counts if the touch lasts at least 50 ms and barely moves
+  el.addEventListener("touchstart",function(e){var t=e.changedTouches[0];c.t0=Date.now();c.x=t.clientX;c.y=t.clientY},false);
+  el.addEventListener("touchend",function(e){e.preventDefault();var t=e.changedTouches[0];
+   if(Date.now()-c.t0>=50&&Math.abs(t.clientX-c.x)<20&&Math.abs(t.clientY-c.y)<20)tap(c)},false);
+  el.addEventListener("click",function(){if(Date.now()-lastT>800)tap(c)});
   b.appendChild(el);cards.push(c)});
  show("game");upd();layout()}
 
@@ -83,7 +143,7 @@ function layout(){
  for(var c=1;c<=n;c++){var rows=Math.ceil(n/c),s=Math.min((W-gap*(c-1))/c,(H-gap*(rows-1))/rows);if(s>best){best=s;bc=c}}
  var rows2=Math.ceil(n/bc),s=Math.floor(best),ox=(b.clientWidth-(s*bc+gap*(bc-1)))/2,oy=(b.clientHeight-(s*rows2+gap*(rows2-1)))/2;
  cards.forEach(function(c,i){var st=c.el.style;st.width=st.height=s+"px";st.left=(ox+(i%bc)*(s+gap))+"px";st.top=(oy+Math.floor(i/bc)*(s+gap))+"px";
-  var len=c.f.textContent.length;c.f.style.fontSize=Math.round(s*(len==1?.6:len==2?.42:.3))+"px"})}
+  if(c.txt){var len=c.f.textContent.length;c.f.style.fontSize=Math.round(s*(len==1?.6:len==2?.42:.3))+"px"}})}
 window.addEventListener("resize",layout);window.addEventListener("orientationchange",function(){setTimeout(layout,300)});
 
 function upd(){$("info").textContent="Turns: "+turns+"   ·   Pairs left: "+left}
@@ -95,21 +155,37 @@ function fly(c){
  el.offsetWidth;T(el,"translate("+dx+"px,"+dy+"px) scale(.1) rotate(540deg)");el.style.opacity=0;
  c.gone=true;setTimeout(function(){el.style.display="none"},800)}
 
+// finish the shown pair: matched cards fly away, others turn back
+function resolve(){
+ var p=pend;if(!p)return;clearTimeout(p.t);pend=null;sel=[];
+ if(p.m){fly(p.a);fly(p.b);left--;upd();
+  if(left===0){over=true;var g=gid;setTimeout(function(){if(g!==gid)return;$("turns").textContent=turns+(turns===1?" turn":" turns");$("win").className="screen on"},900)}}
+ else{flip(p.a,false);flip(p.b,false)}}
+
 function tap(c){
- if(busy||c.open||c.gone)return;
+ if(over||c.open||c.gone||Date.now()<lock)return;   // 0.5 s lock after the second card
+ if(pend)resolve();                                  // later tap ends the 2 s wait early
  flip(c,true);sel.push(c);
  if(sel.length<2)return;
- busy=true;turns++;upd();
- var a=sel[0],b=sel[1],m=a.v===b.v,g=gid;
- setTimeout(function(){
-  if(g!==gid)return;
-  if(m){fly(a);fly(b);left--;upd()}else{flip(a,false);flip(b,false)}
-  sel=[];
-  setTimeout(function(){if(g!==gid)return;busy=false;if(m&&left===0){$("turns").textContent=turns+(turns===1?" turn":" turns");$("win").className="screen on"}},m?850:450)
- },m?1000:2000)}
+ turns++;upd();lock=Date.now()+500;
+ var a=sel[0],b=sel[1],g=gid;
+ pend={a:a,b:b,m:a.v===b.v};
+ pend.t=setTimeout(function(){if(g===gid)resolve()},2000)}
+
+// touch indicators (optional)
+var dbg=$("dbg"),hov=$("hov");
+function mark(x,y){var d=document.createElement("div");d.className="ind press";d.style.left=x+"px";d.style.top=y+"px";document.body.appendChild(d);
+ setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},2000)}
+function hover(x,y){if(!dbg.checked)return;hov.style.display="block";hov.style.left=x+"px";hov.style.top=y+"px"}
+document.addEventListener("touchstart",function(e){lastT=Date.now();if(!dbg.checked)return;
+ for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];mark(t.clientX,t.clientY)}},true);
+document.addEventListener("touchend",function(){lastT=Date.now();hov.style.display="none"},true);
+document.addEventListener("mousedown",function(e){if(dbg.checked&&Date.now()-lastT>800)mark(e.clientX,e.clientY)},true);
+document.addEventListener("mousemove",function(e){if(Date.now()-lastT>800)hover(e.clientX,e.clientY)},true);
+dbg.addEventListener("change",function(){if(!dbg.checked)hov.style.display="none"});
 
 // keep the page static: no pan, no zoom
-document.addEventListener("touchmove",function(e){e.preventDefault()},{passive:false});
+document.addEventListener("touchmove",function(e){e.preventDefault();if(dbg.checked){var t=e.touches[0];if(t)hover(t.clientX,t.clientY)}},{passive:false});
 ["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()})});
 </script>
 </body>
